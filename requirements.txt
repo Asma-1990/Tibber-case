@@ -1,0 +1,10 @@
+# pipeline (load_raw.py, dbt) and tests; the API also has its own api/requirements.txt
+pandas==3.0.5
+SQLAlchemy==2.0.40
+snowflake-sqlalchemy==1.7.3
+cryptography==46.0.0
+dbt-snowflake==1.12.5
+fastapi==0.115.12
+uvicorn==0.34.2
+httpx==0.28.1
+pytest==8.3.5

@@ -1,0 +1,342 @@
+<title>Home Energy Summary Architecture</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one wide architecture sheet. Sources column on the left, the platform panel on the right,
+   numbered connectors carry the reading order, two full-width bands for orchestration and quality. */
+:root {
+  --bg: #f4f6f8;
+  --sheet: #ffffff;
+  --ink: #15202b;
+  --muted: #5a6876;
+  --faint: #8794a1;
+  --line: #cfd8e0;
+  --accent: #1f47c4;
+  --src-bg: #eef6f3; --src-bd: #3b8a6e;
+  --s3-bg: #fff3e4;  --s3-bd: #d97a1c;
+  --raw-bg: #e8f0fb; --raw-bd: #2f6db5;
+  --stg-bg: #f1ecfb; --stg-bd: #7b52c4;
+  --int-bg: #fdecef; --int-bd: #c23a57;
+  --mart-bg: #e6f5f4; --mart-bd: #1f8a83;
+  --srv-bg: #ffffff; --srv-bd: #1f8a83;
+  --orc-bg: #eceefb; --orc-bd: #3f4aa8;
+  --gov-bg: #f6f7f9; --gov-bd: #c6ced6;
+  --font-display: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Inter", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f151b; --sheet: #151d25; --ink: #e6edf3; --muted: #a3b1be; --faint: #7d8b98; --line: #2c3946;
+    --accent: #7f9bff;
+    --src-bg: #14241f; --src-bd: #4fb08c;
+    --s3-bg: #2a1f12;  --s3-bd: #f0a04b;
+    --raw-bg: #142233; --raw-bd: #5d9be0;
+    --stg-bg: #211a33; --stg-bd: #a487e6;
+    --int-bg: #2d1720; --int-bd: #e56b86;
+    --mart-bg: #112927; --mart-bd: #3fbcb3;
+    --srv-bg: #151d25; --srv-bd: #3fbcb3;
+    --orc-bg: #1a1d33; --orc-bd: #7d87e0;
+    --gov-bg: #19212a; --gov-bd: #34424f;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f151b; --sheet: #151d25; --ink: #e6edf3; --muted: #a3b1be; --faint: #7d8b98; --line: #2c3946;
+  --accent: #7f9bff;
+  --src-bg: #14241f; --src-bd: #4fb08c;
+  --s3-bg: #2a1f12;  --s3-bd: #f0a04b;
+  --raw-bg: #142233; --raw-bd: #5d9be0;
+  --stg-bg: #211a33; --stg-bd: #a487e6;
+  --int-bg: #2d1720; --int-bd: #e56b86;
+  --mart-bg: #112927; --mart-bd: #3fbcb3;
+  --srv-bg: #151d25; --srv-bd: #3fbcb3;
+  --orc-bg: #1a1d33; --orc-bd: #7d87e0;
+  --gov-bg: #19212a; --gov-bd: #34424f;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.45;
+  padding-block: 24px 32px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.scroll { overflow-x: auto; }
+.sheet {
+  min-width: 1180px;
+  max-width: 1320px;
+  margin: 0 auto;
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 28px 32px 22px;
+  display: grid;
+  gap: 26px;
+}
+
+/* header */
+.head { display: grid; grid-template-columns: 240px 1fr 240px; align-items: start; gap: 16px; }
+.chip { border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
+.eyebrow { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--faint); }
+.chip strong { display: block; font-family: var(--font-display); font-size: 15px; margin-top: 2px; }
+.titles { text-align: center; }
+.titles .kicker { font-family: var(--font-display); font-weight: 600; font-size: 24px; margin: 0; text-wrap: balance; }
+.titles h1 { font-family: var(--font-display); font-weight: 700; font-size: 44px; line-height: 1.05; letter-spacing: .01em; color: var(--accent); margin: 4px 0 0; text-transform: uppercase; text-wrap: balance; }
+.stack { text-align: right; }
+.stack strong { display: block; font-family: var(--font-display); font-size: 15px; margin-top: 2px; }
+
+/* body grid */
+.body { display: grid; grid-template-columns: 250px 1fr; gap: 34px; align-items: stretch; }
+.panel { border-radius: 14px; padding: 18px; position: relative; }
+.sources { background: var(--src-bg); border: 1.5px solid var(--src-bd); display: grid; gap: 12px; align-content: start; }
+.panel-label { text-align: center; }
+.panel-label p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+.src-card { background: var(--sheet); border: 1.5px solid var(--src-bd); border-radius: 10px; padding: 12px 12px 10px; text-align: center; display: grid; gap: 3px; justify-items: center; }
+.src-card h3 { font-family: var(--font-display); font-size: 15px; margin: 4px 0 0; }
+.src-card .fmt { color: var(--muted); font-size: 12px; }
+.mono { font-family: var(--font-mono); font-size: 11px; color: var(--faint); }
+.note { border: 1.5px dashed var(--src-bd); border-radius: 10px; padding: 12px; text-align: center; color: var(--muted); font-size: 12px; }
+.note .eyebrow { display: block; margin-bottom: 6px; }
+
+.platform { border: 2px solid var(--accent); display: grid; gap: 22px; padding: 22px 22px 20px 30px; }
+.platform > .eyebrow { justify-self: end; margin-bottom: -8px; }
+
+/* stage row */
+.stages { display: grid; grid-template-columns: 1fr 38px 1fr 38px 1fr 38px 1fr 38px 1fr; align-items: stretch; }
+.box { border: 1.5px solid; border-radius: 10px; padding: 14px 10px 12px; text-align: center; display: grid; gap: 4px; align-content: start; justify-items: center; min-width: 0; }
+.box h3 { font-family: var(--font-display); font-size: 16px; margin: 4px 0 2px; }
+.box p { margin: 0; font-size: 12px; color: var(--muted); }
+.box .mono { margin-top: 4px; line-height: 1.55; overflow-wrap: anywhere; }
+.box svg { width: 30px; height: 30px; }
+.s3   { background: var(--s3-bg);   border-color: var(--s3-bd); }  .s3 svg   { color: var(--s3-bd); }
+.raw  { background: var(--raw-bg);  border-color: var(--raw-bd); } .raw svg  { color: var(--raw-bd); }
+.stg  { background: var(--stg-bg);  border-color: var(--stg-bd); } .stg svg  { color: var(--stg-bd); }
+.int  { background: var(--int-bg);  border-color: var(--int-bd); } .int svg  { color: var(--int-bd); }
+.mart { background: var(--mart-bg); border-color: var(--mart-bd); } .mart svg { color: var(--mart-bd); }
+
+.link { display: grid; place-items: center; position: relative; }
+.link::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1.5px dashed var(--line); }
+.num { position: relative; z-index: 1; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-family: var(--font-display); font-weight: 700; font-size: 14px; color: #fff; }
+.n1 { background: var(--s3-bd); } .n2 { background: var(--raw-bd); } .n3 { background: var(--stg-bd); }
+.n4 { background: var(--int-bd); } .n5 { background: var(--mart-bd); } .n6 { background: var(--srv-bd); }
+.n7 { background: var(--orc-bd); } .n8 { background: var(--faint); }
+.entry { position: absolute; left: -15px; top: 132px; }
+
+/* serving row */
+.serve-wrap { position: relative; display: grid; gap: 0; }
+.drop { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; height: 34px; }
+.drop .tap { grid-column: 4; position: relative; display: grid; place-items: center; }
+.drop .tap::before { content: ""; position: absolute; top: -22px; bottom: 0; left: 50%; border-left: 1.5px solid var(--srv-bd); }
+.serve { display: grid; grid-template-columns: 1fr 34px 1fr 34px 1fr 34px 1fr; align-items: stretch; }
+.srv { background: var(--srv-bg); border-color: var(--srv-bd); }
+.srv svg { color: var(--srv-bd); }
+.srv.loop { border-style: dashed; }
+.arrow { display: grid; place-items: center; color: var(--srv-bd); font-size: 16px; }
+.code { font-family: var(--font-mono); font-size: 11px; color: var(--ink); background: var(--mart-bg); border-radius: 4px; padding: 2px 6px; overflow-wrap: anywhere; }
+
+/* bands */
+.band { border: 1.5px solid; border-radius: 10px; padding: 14px 18px; display: grid; grid-template-columns: 40px 1fr; gap: 14px; align-items: start; position: relative; }
+.band h3 { font-family: var(--font-display); font-size: 16px; margin: 0 0 4px; }
+.band p { margin: 0; color: var(--muted); font-size: 12px; }
+.band svg { width: 34px; height: 34px; }
+.orc { background: var(--orc-bg); border-color: var(--orc-bd); } .orc svg { color: var(--orc-bd); }
+.gov { background: var(--gov-bg); border-color: var(--gov-bd); } .gov svg { color: var(--muted); }
+.band .num { position: absolute; left: -16px; top: 14px; }
+.gov .eyebrow { display: block; margin-bottom: 4px; }
+
+/* legend */
+.legend { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 18px; font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); }
+.legend ol { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; }
+.legend b { font-weight: 500; }
+.legend .k1 { color: var(--s3-bd); } .legend .k2 { color: var(--raw-bd); } .legend .k3 { color: var(--stg-bd); }
+.legend .k4 { color: var(--int-bd); } .legend .k5 { color: var(--mart-bd); } .legend .k6 { color: var(--srv-bd); }
+.legend .k7 { color: var(--orc-bd); } .legend .k8 { color: var(--faint); }
+</style>
+
+<div class="scroll">
+<main class="sheet">
+
+  <header class="head">
+    <div class="chip">
+      <span class="eyebrow">Case study</span>
+      <strong>Data Engineer case</strong>
+    </div>
+    <div class="titles">
+      <p class="kicker">Data platform architecture for a</p>
+      <h1>Monthly home energy summary</h1>
+    </div>
+    <div class="stack">
+      <span class="eyebrow">Stack</span>
+      <strong>S3 · Airflow · Snowflake · dbt · Python</strong>
+    </div>
+  </header>
+
+  <section class="body">
+
+    <aside class="panel sources" aria-label="Sources">
+      <div class="panel-label">
+        <span class="eyebrow">Sources</span>
+        <p>four CSV files, once a day</p>
+      </div>
+
+      <div class="src-card">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="color:var(--src-bd)"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg>
+        <h3>Meter readings</h3>
+        <span class="fmt">CSV · kWh per home per hour</span>
+        <span class="mono">local time · pulse + hanport_v2 · re-sends</span>
+      </div>
+
+      <div class="src-card">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="color:var(--src-bd)"><path d="M3 3v18h18"/><path d="m7 15 4-5 3 3 5-7"/></svg>
+        <h3>Spot prices</h3>
+        <span class="fmt">CSV · day-ahead, per price area</span>
+        <span class="mono">UTC · SE ore/kWh · NO NOK/MWh</span>
+      </div>
+
+      <div class="src-card">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="color:var(--src-bd)"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg>
+        <h3>Homes</h3>
+        <span class="fmt">CSV · full copy every day</span>
+        <span class="mono">price area with valid_from / valid_to</span>
+      </div>
+
+      <div class="src-card">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="color:var(--src-bd)"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+        <h3>Subscriptions</h3>
+        <span class="fmt">CSV · full copy every day</span>
+        <span class="mono">dynamic or fixed tariff · monthly fee</span>
+      </div>
+
+      <div class="note">
+        <span class="eyebrow">Assumption</span>
+        Each file lands once a day in S3 under <span class="mono">ingest_date=YYYY-MM-DD</span>. The batch never reads live systems.
+      </div>
+    </aside>
+
+    <section class="panel platform" aria-label="The platform">
+      <span class="eyebrow">The platform</span>
+      <span class="num n1 entry">1</span>
+
+      <div class="stages">
+        <div class="box s3">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9"/><path d="M10 13h4"/></svg>
+          <h3>S3 landing</h3>
+          <p>raw bucket, never changed</p>
+          <p>one folder per ingest_date</p>
+          <span class="mono">replay source of truth</span>
+        </div>
+        <div class="link"><span class="num n2">2</span></div>
+        <div class="box raw">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>
+          <h3>Raw</h3>
+          <p>Snowflake, all columns as text</p>
+          <p>delete + insert per ingest_date</p>
+          <span class="mono">raw_meter_readings<br>raw_spot_prices<br>raw_homes · raw_subscriptions</span>
+        </div>
+        <div class="link"><span class="num n3">3</span></div>
+        <div class="box stg">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18l-7 8v7l-4 2v-9z"/></svg>
+          <h3>Staging</h3>
+          <p>views: types and units fixed</p>
+          <p>Wh → kWh · prices per kWh</p>
+          <span class="mono">stg_meter_readings<br>stg_spot_prices<br>stg_homes · stg_subscriptions</span>
+        </div>
+        <div class="link"><span class="num n4">4</span></div>
+        <div class="box int">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg>
+          <h3>Intermediate</h3>
+          <p>home × UTC hour</p>
+          <p>DST hour · latest ingest wins · area and tariff of that day</p>
+          <span class="mono">int_meter_readings_clean<br>int_hourly_cost</span>
+        </div>
+        <div class="link"><span class="num n5">5</span></div>
+        <div class="box mart">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V11M10 20V6M16 20v-8M21 20H3"/></svg>
+          <h3>Mart</h3>
+          <p>home × local month</p>
+          <p>kWh · cost · fee · completeness · vs last month</p>
+          <span class="mono">monthly_home_summary</span>
+        </div>
+      </div>
+
+      <div class="serve-wrap">
+        <div class="drop"><div class="tap"><span class="num n6">6</span></div></div>
+        <div class="serve">
+          <div class="box srv loop">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg>
+            <h3>Corrections</h3>
+            <p>late file for an old month</p>
+            <p>rerun that ingest_date, the month is rebuilt</p>
+            <span class="mono">new computed_at</span>
+          </div>
+          <div class="arrow" aria-hidden="true"></div>
+          <div class="box srv">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>
+            <h3>Customer app</h3>
+            <p>one card per month</p>
+            <p>consumption, cost, good or bad month</p>
+            <span class="mono">formatting · language</span>
+          </div>
+          <div class="arrow" aria-hidden="true">◀</div>
+          <div class="box srv">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>
+            <h3>Gateway service</h3>
+            <p>login, session, which homes the customer may see</p>
+            <span class="mono">calls once per home</span>
+          </div>
+          <div class="arrow" aria-hidden="true">◀</div>
+          <div class="box srv">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4v4M16 4v4"/><rect x="5" y="8" width="14" height="6" rx="2"/><path d="M12 14v6"/></svg>
+            <h3>Summary API</h3>
+            <p>reads one row, computes nothing</p>
+            <span class="code">GET /v1/homes/{home_id}/monthly-summaries/{month}</span>
+            <span class="mono">404 unknown home · status not_available · schema_version</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="band orc">
+        <span class="num n7">7</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>
+        <div>
+          <h3>Airflow DAG tibber_energy_summary · nightly 03:00</h3>
+          <p>load_raw(ds) reads only that day's four files, then dbt_build runs 7 models and 20 tests in order. A failed test stops the run, so the API keeps serving the last good numbers.</p>
+          <p>Rerunning a date gives the same result, so a backfill is the same code path: <span class="mono">airflow dags test tibber_energy_summary 2026-11-01</span></p>
+        </div>
+      </div>
+
+      <div class="band gov">
+        <span class="num n8">8</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l2 2 4-4"/><rect x="4" y="3" width="16" height="18" rx="2"/></svg>
+        <div>
+          <span class="eyebrow">Quality · observability · open questions</span>
+          <p>dbt tests: one reading per home and hour · kWh in a realistic range · UTC hour matches local hour · a price for every billed hour · cost uses the tariff's price · one row per home and month. pytest covers the loader (two days kept, rerun replaces only that day, missing file fails).</p>
+          <p>data_completeness and hours_without_subscription go to the API, so gaps are visible instead of hidden. Units, late corrections and the good/bad rule are open questions for the source owners.</p>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <footer class="legend">
+    <ol>
+      <li><b class="k1">1</b> land the files</li>
+      <li><b class="k2">2</b> load as-is, keep every day</li>
+      <li><b class="k3">3</b> fix types and units</li>
+      <li><b class="k4">4</b> fix time, remove duplicates, price each hour</li>
+      <li><b class="k5">5</b> sum per home and month</li>
+      <li><b class="k6">6</b> serve</li>
+      <li><b class="k7">7</b> orchestrate</li>
+      <li><b class="k8">8</b> test and observe</li>
+    </ol>
+    <span>Prepared by Asma</span>
+  </footer>
+
+</main>
+</div>

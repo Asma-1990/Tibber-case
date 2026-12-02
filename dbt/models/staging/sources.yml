@@ -1,0 +1,9 @@
+# raw tables are loaded by load_raw.py into the same schema as the models (SNOWFLAKE_SCHEMA)
+sources:
+  - name: raw
+    schema: "{{ target.schema }}"
+    tables:
+      - name: raw_meter_readings
+      - name: raw_spot_prices
+      - name: raw_homes
+      - name: raw_subscriptions

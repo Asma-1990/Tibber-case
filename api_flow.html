@@ -1,0 +1,352 @@
+<title>Summary API Request Flow</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Same look as dbt_flow.html. Four layers top to bottom follow one request:
+   app -> gateway -> summary API -> table. Between layers: request goes down, response comes back up. */
+:root {
+  --bg: #f3f5f7;
+  --card: #ffffff;
+  --ink: #16212c;
+  --muted: #586776;
+  --line: #cdd6de;
+  --accent: #1f47c4;
+  --prob: #b42343;   --prob-bg: #fdeef1;
+  --fix: #17795f;    --fix-bg: #e8f5f0;
+  --newc: #1f47c4;   --newc-bg: #eaf0fd;
+  --own: #8a5a00;    --own-bg: #fbf1dc;
+  --code-bg: #f1f3f6;
+  --l1: #d97a1c; --l2: #2f6db5; --l3: #7b52c4; --l4: #1f8a83;
+  --font-display: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Inter", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f151b; --card: #161e27; --ink: #e5ecf2; --muted: #a2b0bd; --line: #2c3946;
+    --accent: #84a0ff;
+    --prob: #f07a92; --prob-bg: #2c1820;
+    --fix: #5cc9a5;  --fix-bg: #142a23;
+    --newc: #8aa6ff; --newc-bg: #182240;
+    --own: #e8b95c;  --own-bg: #2c2414;
+    --code-bg: #1d2732;
+    --l1: #f0a04b; --l2: #5d9be0; --l3: #a487e6; --l4: #3fbcb3;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f151b; --card: #161e27; --ink: #e5ecf2; --muted: #a2b0bd; --line: #2c3946;
+  --accent: #84a0ff;
+  --prob: #f07a92; --prob-bg: #2c1820;
+  --fix: #5cc9a5;  --fix-bg: #142a23;
+  --newc: #8aa6ff; --newc-bg: #182240;
+  --own: #e8b95c;  --own-bg: #2c2414;
+  --code-bg: #1d2732;
+  --l1: #f0a04b; --l2: #5d9be0; --l3: #a487e6; --l4: #3fbcb3;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 13px; line-height: 1.5;
+  padding-block: 28px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.page { max-width: 1240px; margin: 0 auto; display: grid; gap: 10px; }
+header { display: grid; gap: 6px; margin-bottom: 14px; }
+.eyebrow { font-family: var(--font-mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+h1 { font-family: var(--font-display); font-size: 30px; line-height: 1.15; margin: 0; text-wrap: balance; }
+h2 { font-family: var(--font-display); font-size: 20px; margin: 26px 0 4px; }
+header p { margin: 0; color: var(--muted); max-width: 72ch; }
+.key { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 4px; }
+.key span { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+
+.layer { display: grid; grid-template-columns: 150px 1fr; gap: 18px; align-items: start; }
+.label { position: sticky; top: env(safe-area-inset-top, 0px); padding-top: 6px; display: grid; gap: 2px; }
+.label strong { font-family: var(--font-display); font-size: 18px; }
+.label span { font-size: 12px; color: var(--muted); }
+.label::before { content: ""; display: block; width: 28px; height: 4px; border-radius: 2px; background: var(--c); margin-bottom: 6px; }
+.l1 { --c: var(--l1); } .l2 { --c: var(--l2); } .l3 { --c: var(--l3); } .l4 { --c: var(--l4); }
+
+.row2 { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 14px; }
+.row4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.card { background: var(--card); border: 1.5px solid var(--line); border-top: 4px solid var(--c); border-radius: 10px; padding: 14px 14px 12px; display: grid; gap: 10px; align-content: start; min-width: 0; }
+.card.plain { border-top-color: var(--line); }
+.card h3 { font-family: var(--font-display); font-size: 16px; margin: 0; overflow-wrap: anywhere; }
+.card .grain { font-size: 12px; color: var(--muted); margin-top: -6px; }
+.sec { display: grid; gap: 5px; }
+.tag { justify-self: start; font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; padding: 2px 7px; border-radius: 4px; }
+.t-do   { color: var(--fix);  background: var(--fix-bg); }
+.t-io   { color: var(--newc); background: var(--newc-bg); }
+.t-err  { color: var(--prob); background: var(--prob-bg); }
+.t-own  { color: var(--own);  background: var(--own-bg); }
+ol, ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+li { padding-left: 2px; }
+.why { color: var(--muted); }
+code, .f { font-family: var(--font-mono); font-size: 11.5px; }
+.f { display: block; background: var(--code-bg); border-radius: 6px; padding: 7px 9px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
+.muted { color: var(--muted); }
+
+/* hop between two layers: request down on the left, response up on the right */
+.hop { display: grid; grid-template-columns: 150px 1fr; gap: 18px; }
+.hop .pair { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 14px; }
+.leg { position: relative; padding: 6px 0 6px 30px; min-height: 44px; display: grid; align-content: center; gap: 2px; font-size: 12px; }
+.leg b { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; font-weight: 500; }
+.leg::before { content: ""; position: absolute; left: 11px; top: 4px; bottom: 4px; border-left: 2px solid var(--lc); }
+.leg::after { content: ""; position: absolute; left: 7px; border: 5px solid transparent; }
+.down { --lc: var(--newc); } .down b { color: var(--newc); }
+.down::after { bottom: 0; border-top: 7px solid var(--lc); border-bottom: 0; }
+.up { --lc: var(--fix); } .up b { color: var(--fix); }
+.up::after { top: -2px; border-bottom: 7px solid var(--lc); border-top: 0; }
+.leg code { overflow-wrap: anywhere; }
+
+.full { grid-column: 1 / -1; }
+.cases .card h3 { font-family: var(--font-mono); font-size: 14px; }
+
+@media (max-width: 900px) {
+  .layer, .hop { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .hop > :first-child { display: none; }
+  .label { position: static; }
+  .row2, .hop .pair { grid-template-columns: minmax(0, 1fr); }
+  .row4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .row4 { grid-template-columns: minmax(0, 1fr); }
+}
+</style>
+
+<div class="page">
+  <header>
+    <span class="eyebrow">API part · monthly home energy summary</span>
+    <h1>From the app screen to one row in the table</h1>
+    <p>One request, followed from top to bottom. Example: a customer opens September 2026 for home_002. Each layer says what it does, what it sends down, and what it gets back.</p>
+    <div class="key">
+      <span><span class="tag t-do">Does</span> work done in this layer</span>
+      <span><span class="tag t-io">Sends / gets</span> the call and the answer</span>
+      <span><span class="tag t-err">Errors</span> what can go wrong here</span>
+      <span><span class="tag t-own">Owns</span> what this layer is responsible for</span>
+    </div>
+  </header>
+
+  <!-- 1. APP -->
+  <section class="layer l1">
+    <div class="label"><strong>Customer app</strong><span>phone, logged-in customer</span></div>
+    <div class="row2">
+      <article class="card">
+        <h3>Month card</h3>
+        <div class="grain">the customer taps "September"</div>
+        <div class="sec"><span class="tag t-do">Does</span>
+          <ul>
+            <li>sends the customer's login token and the month to the gateway</li>
+            <li>knows nothing about home_id rules or data tables</li>
+          </ul>
+        </div>
+        <div class="sec"><span class="tag t-io">Shows</span>
+          <span class="f">916.91 kWh · 195.80 kr · higher than August
+"No contract for 21 days"   from hours_without_subscription
+"Some hours missing"        if status = partial</span>
+        </div>
+      </article>
+      <article class="card plain">
+        <h3>Why the app does not call the API</h3>
+        <div class="sec"><span class="tag t-own">Owns</span>
+          <ul>
+            <li>layout, language, number format <span class="why">e.g. 195,80 kr in Swedish</span></li>
+            <li>the API is internal; only the gateway may call it <span class="why">so customers never see other homes</span></li>
+          </ul>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <div class="hop"><div></div><div class="pair">
+    <div class="leg down"><b>request ↓</b><span>login token + month <code>2026-09</code></span></div>
+    <div class="leg up"><b>response ↑</b><span>the gateway's own format, per home</span></div>
+  </div></div>
+
+  <!-- 2. GATEWAY -->
+  <section class="layer l2">
+    <div class="label"><strong>Gateway service</strong><span>owned by the app team, not us</span></div>
+    <div class="row2">
+      <article class="card">
+        <h3>Gateway</h3>
+        <div class="grain">one customer can have several homes</div>
+        <div class="sec"><span class="tag t-do">Does, in order</span>
+          <ol>
+            <li>checks the login token <span class="why">who is this customer?</span></li>
+            <li>finds the homes the customer may see <span class="why">customer → [home_002]</span></li>
+            <li>calls the API once per home, with a service identity</li>
+            <li>may cache the answer <span class="why">numbers change once a night</span></li>
+            <li>merges the answers and sends them to the app</li>
+          </ol>
+        </div>
+        <div class="sec"><span class="tag t-io">Sends to the API</span>
+          <span class="f">GET /v1/homes/home_002/monthly-summaries/2026-09
+auth: service to service (mTLS or IAM role)</span>
+        </div>
+      </article>
+      <article class="card plain">
+        <h3>Gateway responsibilities</h3>
+        <div class="sec"><span class="tag t-own">Owns</span>
+          <ul>
+            <li>login and session</li>
+            <li>which homes a customer may see</li>
+            <li>caching and retries</li>
+            <li>what the app shows for <code>not_available</code></li>
+          </ul>
+        </div>
+        <div class="sec"><span class="tag t-err">Errors</span>
+          <ul>
+            <li>bad token → 401 to the app, the API is never called</li>
+            <li>API down → show cached numbers or "try later"</li>
+          </ul>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <div class="hop"><div></div><div class="pair">
+    <div class="leg down"><b>request ↓</b><code>GET /v1/homes/{home_id}/monthly-summaries/{month}</code></div>
+    <div class="leg up"><b>response ↑</b><span>200 JSON, or 400 / 404</span></div>
+  </div></div>
+
+  <!-- 3. SUMMARY API -->
+  <section class="layer l3">
+    <div class="label"><strong>Summary API</strong><span>our service, read only</span></div>
+    <div class="row2">
+      <article class="card">
+        <h3>Monthly summary endpoint</h3>
+        <div class="grain">reads one row, computes nothing at request time</div>
+        <div class="sec"><span class="tag t-do">Does, in order</span>
+          <ol>
+            <li>checks the month format is <code>YYYY-MM</code> <span class="why">else 400</span></li>
+            <li>checks the home exists <span class="why">else 404</span></li>
+            <li>reads one row by home_id and month</li>
+            <li>turns columns into fields, adds status and schema_version</li>
+          </ol>
+        </div>
+        <div class="sec"><span class="tag t-io">Rules</span>
+          <span class="f">status = not_available  if no row for that month
+         partial        if data_completeness &lt; 0.95
+         available      otherwise
+schema_version = "1.0"   (constant in the code)
+every number   = the column with the same meaning</span>
+        </div>
+      </article>
+      <article class="card">
+        <h3>Response · home_002 · 2026-09</h3>
+        <div class="sec"><span class="tag t-io">Gets back</span>
+          <span class="f">{
+  "schema_version": "1.0",
+  "home_id": "home_002",
+  "month": "2026-09",
+  "status": "available",
+  "currency": "SEK",
+  "consumption_kwh": 916.91,
+  "energy_cost": 178.10,
+  "monthly_fee": 17.70,
+  "total_cost": 195.80,
+  "avg_price_per_kwh": 0.6464,
+  "avg_kwh_per_day": 30.56,
+  "consumption_vs_last_month": "higher",
+  "data_completeness": 1.0,
+  "hours_without_subscription": 504,
+  "computed_at": "2026-11-27T10:46:00Z"
+}</span>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <div class="hop"><div></div><div class="pair">
+    <div class="leg down"><b>query ↓</b><span>one row by primary key (home_id, month)</span></div>
+    <div class="leg up"><b>row ↑</b><span>0 or 1 row</span></div>
+  </div></div>
+
+  <!-- 4. DATA -->
+  <section class="layer l4">
+    <div class="label"><strong>Data</strong><span>table built by dbt every night</span></div>
+    <div class="row2">
+      <article class="card">
+        <h3>monthly_home_summary</h3>
+        <div class="grain">one row per home × local calendar month · written by dbt_build at 03:00</div>
+        <div class="sec"><span class="tag t-io">Query</span>
+          <span class="f">select *
+from monthly_home_summary
+where home_id = :home_id
+  and month   = :month      -- 2026-09-01</span>
+        </div>
+        <div class="sec"><span class="tag t-do">Column → field</span>
+          <span class="f">consumption_kwh    → consumption_kwh
+energy_cost        → energy_cost
+monthly_fee        → monthly_fee
+total_cost         → total_cost
+data_completeness  → data_completeness, status
+computed_at        → computed_at</span>
+        </div>
+      </article>
+      <article class="card plain">
+        <h3>Where the table lives</h3>
+        <div class="sec"><span class="tag t-do">In this case</span>
+          <ul>
+            <li>Snowflake <code>monthly_home_summary</code></li>
+            <li>a test on an earlier model fails → dbt skips this table <span class="why">the API keeps serving last night's numbers</span></li>
+          </ul>
+        </div>
+        <div class="sec"><span class="tag t-own">At 1M homes</span>
+          <ul>
+            <li>Snowflake is slow and costly for many single-row reads</li>
+            <li>after dbt, copy the table to a key-value store (e.g. DynamoDB or Postgres) keyed by home_id + month <span class="why">fast reads, Snowflake stays for the batch</span></li>
+          </ul>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- NO-DATA CASES -->
+  <h2>When there is no data</h2>
+  <div class="row4 cases">
+    <article class="card l3">
+      <h3>400 Bad Request</h3>
+      <div class="grain">month is not YYYY-MM</div>
+      <span class="f">/monthly-summaries/sept</span>
+    </article>
+    <article class="card l3">
+      <h3>404 Not Found</h3>
+      <div class="grain">home_id is unknown</div>
+      <span class="f">/homes/home_999/…</span>
+    </article>
+    <article class="card l3">
+      <h3>200 not_available</h3>
+      <div class="grain">known home, no row for that month yet (new customer, month not done). All numbers null.</div>
+    </article>
+    <article class="card l3">
+      <h3>200 partial</h3>
+      <div class="grain">data_completeness &lt; 0.95. Numbers are there, the app shows a warning. 95% is to confirm with Tibber.</div>
+    </article>
+  </div>
+
+  <!-- VERSIONING -->
+  <h2>Versioning</h2>
+  <div class="row4">
+    <article class="card l2">
+      <h3>/v1/ in the path</h3>
+      <div class="grain">breaking change → /v2/. Renamed or removed field, new unit or meaning. Both run until the gateway has moved.</div>
+    </article>
+    <article class="card l2">
+      <h3>schema_version</h3>
+      <div class="grain">new optional field → stays /v1/, 1.0 → 1.1. The gateway ignores fields it does not know.</div>
+    </article>
+    <article class="card l2">
+      <h3>computed_at</h3>
+      <div class="grain">which nightly run made the numbers. A correction reruns the month and gives a newer computed_at.</div>
+    </article>
+    <article class="card l2">
+      <h3>Boundary</h3>
+      <div class="grain">API owns the numbers: meaning, units, currency, freshness, status. Gateway owns the customer.</div>
+    </article>
+  </div>
+</div>

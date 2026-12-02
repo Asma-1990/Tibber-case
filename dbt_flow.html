@@ -1,0 +1,371 @@
+<title>dbt Problem-to-Fix Flow</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: four horizontal layers read top to bottom, a layer label on the left (like the notebook sketch).
+   Problems get an id (P1..P10) in the files row; every later card says which ids it fixes. */
+:root {
+  --bg: #f3f5f7;
+  --card: #ffffff;
+  --ink: #16212c;
+  --muted: #586776;
+  --line: #cdd6de;
+  --accent: #1f47c4;
+  --prob: #b42343;   --prob-bg: #fdeef1;
+  --fix: #17795f;    --fix-bg: #e8f5f0;
+  --newc: #1f47c4;   --newc-bg: #eaf0fd;
+  --code-bg: #f1f3f6;
+  --l1: #d97a1c; --l2: #2f6db5; --l3: #7b52c4; --l4: #1f8a83; --l5: #0f7a9e;
+  --font-display: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Inter", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f151b; --card: #161e27; --ink: #e5ecf2; --muted: #a2b0bd; --line: #2c3946;
+    --accent: #84a0ff;
+    --prob: #f07a92; --prob-bg: #2c1820;
+    --fix: #5cc9a5;  --fix-bg: #142a23;
+    --newc: #8aa6ff; --newc-bg: #182240;
+    --code-bg: #1d2732;
+    --l1: #f0a04b; --l2: #5d9be0; --l3: #a487e6; --l4: #3fbcb3; --l5: #4cb8d9;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f151b; --card: #161e27; --ink: #e5ecf2; --muted: #a2b0bd; --line: #2c3946;
+  --accent: #84a0ff;
+  --prob: #f07a92; --prob-bg: #2c1820;
+  --fix: #5cc9a5;  --fix-bg: #142a23;
+  --newc: #8aa6ff; --newc-bg: #182240;
+  --code-bg: #1d2732;
+  --l1: #f0a04b; --l2: #5d9be0; --l3: #a487e6; --l4: #3fbcb3; --l5: #4cb8d9;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 13px; line-height: 1.5;
+  padding-block: 28px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.page { max-width: 1240px; margin: 0 auto; display: grid; gap: 10px; }
+header { display: grid; gap: 6px; margin-bottom: 14px; }
+.eyebrow { font-family: var(--font-mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+h1 { font-family: var(--font-display); font-size: 30px; line-height: 1.15; margin: 0; text-wrap: balance; }
+header p { margin: 0; color: var(--muted); max-width: 70ch; }
+.key { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 4px; }
+.key span { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+
+.layer { display: grid; grid-template-columns: 150px 1fr; gap: 18px; align-items: start; }
+.label { position: sticky; top: env(safe-area-inset-top, 0px); padding-top: 6px; display: grid; gap: 2px; }
+.label strong { font-family: var(--font-display); font-size: 18px; }
+.label span { font-size: 12px; color: var(--muted); }
+.label::before { content: ""; display: block; width: 28px; height: 4px; border-radius: 2px; background: var(--c); margin-bottom: 6px; }
+.l1 { --c: var(--l1); } .l2 { --c: var(--l2); } .l3 { --c: var(--l3); } .l4 { --c: var(--l4); } .l5 { --c: var(--l5); }
+
+.row4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.row1 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; max-width: 760px; }
+.card { background: var(--card); border: 1.5px solid var(--line); border-top: 4px solid var(--c); border-radius: 10px; padding: 14px 14px 12px; display: grid; gap: 10px; align-content: start; min-width: 0; }
+.card h3 { font-family: var(--font-display); font-size: 16px; margin: 0; overflow-wrap: anywhere; }
+.card .grain { font-size: 12px; color: var(--muted); margin-top: -6px; }
+.sec { display: grid; gap: 5px; }
+.tag { justify-self: start; font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; padding: 2px 7px; border-radius: 4px; }
+.t-prob { color: var(--prob); background: var(--prob-bg); }
+.t-fix  { color: var(--fix);  background: var(--fix-bg); }
+.t-new  { color: var(--newc); background: var(--newc-bg); }
+ul { margin: 0; padding-left: 16px; display: grid; gap: 4px; }
+li { padding-left: 2px; }
+.pid { font-family: var(--font-mono); font-weight: 500; font-size: 11px; color: var(--prob); background: var(--prob-bg); border-radius: 3px; padding: 0 4px; margin-right: 4px; white-space: nowrap; }
+.why { color: var(--muted); }
+code, .f { font-family: var(--font-mono); font-size: 11.5px; }
+.f { display: block; background: var(--code-bg); border-radius: 6px; padding: 7px 9px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
+.muted { color: var(--muted); }
+
+.arrows { display: grid; grid-template-columns: 150px 1fr; gap: 18px; }
+.arrows .row4, .arrows .row1 { height: 28px; }
+.arrows .row4 > div, .arrows .row1 > div { position: relative; }
+.arrows .row4 > div::before, .arrows .row1 > div::before { content: ""; position: absolute; left: 50%; top: 2px; bottom: 8px; border-left: 2px solid var(--line); }
+.arrows .row4 > div::after, .arrows .row1 > div::after { content: ""; position: absolute; left: calc(50% - 5px); bottom: 2px; border: 5px solid transparent; border-top: 7px solid var(--line); border-bottom: 0; }
+.merge { font-size: 12px; color: var(--muted); text-align: center; padding-top: 4px; }
+
+@media (max-width: 900px) {
+  .layer, .arrows { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .arrows > :first-child { display: none; }
+  .label { position: static; }
+  .row4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .row4 { grid-template-columns: minmax(0, 1fr); }
+  .arrows .row4 { grid-template-columns: minmax(0, 1fr); }
+  .arrows .row4 > div:not(:first-child) { display: none; }
+}
+</style>
+
+<div class="page">
+  <header>
+    <span class="eyebrow">dbt part · monthly home energy summary</span>
+    <h1>From problem in the file to fixed column</h1>
+    <p>Each problem in the source files gets an id. Every model below says which ids it fixes, why, and which columns it adds, written as a formula.</p>
+    <div class="key">
+      <span><span class="tag t-prob">Problem</span> found in the file</span>
+      <span><span class="tag t-fix">Fixes</span> what the model solves and why</span>
+      <span><span class="tag t-new">New columns</span> added, with the calculation</span>
+    </div>
+  </header>
+
+  <!-- 1. RAW FILES -->
+  <section class="layer l1">
+    <div class="label"><strong>Raw files</strong><span>S3, one CSV per source per ingest_date</span></div>
+    <div class="row4">
+      <article class="card">
+        <h3>meter_readings.csv</h3>
+        <div class="grain">kWh per home per hour</div>
+        <div class="sec"><span class="tag t-prob">Problem</span>
+          <ul>
+            <li><span class="pid">P1</span>local time, no offset. On Oct 25 the hour 02:00 appears twice (clocks go back)</li>
+            <li><span class="pid">P2</span>Sep 12 sent twice, same values</li>
+            <li><span class="pid">P3</span>home_005 and home_011, Sep 3–11: sent again 20 days later with new values (corrections)</li>
+            <li><span class="pid">P4</span>source hanport_v2 (home_017, Sep 20–Oct 4) sends Wh, not kWh</li>
+            <li><span class="pid">P5</span>missing hours: home_009 all of Aug 14, home_003 36 hours</li>
+          </ul>
+        </div>
+      </article>
+      <article class="card">
+        <h3>spot_prices.csv</h3>
+        <div class="grain">price per price area per UTC hour</div>
+        <div class="sec"><span class="tag t-prob">Problem</span>
+          <ul>
+            <li><span class="pid">P6</span>units differ: SE in öre/kWh, NO in NOK/MWh</li>
+            <li><span class="pid">P7</span>unit is empty for all of NO5 and 137 other rows</li>
+            <li><span class="pid">P1</span>hours are UTC, readings are local time</li>
+          </ul>
+        </div>
+      </article>
+      <article class="card">
+        <h3>homes.csv</h3>
+        <div class="grain">price area per home, with dates</div>
+        <div class="sec"><span class="tag t-prob">Problem</span>
+          <ul>
+            <li><span class="pid">P8</span>home_006 moves SE3 → SE4 on Sep 15. Using today's area prices half of September wrong</li>
+            <li>empty valid_to means "still valid"</li>
+          </ul>
+        </div>
+      </article>
+      <article class="card">
+        <h3>subscriptions.csv</h3>
+        <div class="grain">contract per home, with dates</div>
+        <div class="sec"><span class="tag t-prob">Problem</span>
+          <ul>
+            <li><span class="pid">P9</span>fixed_price in the spot unit: SE 74.50 = öre/kWh, NO 620 = NOK/MWh</li>
+            <li><span class="pid">P10</span>home_002 has no contract Sep 10–30 but still has readings</li>
+            <li><span class="pid">P11</span>monthly_fee is per full month; contracts can start or end mid-month</li>
+            <li>empty ended_at means "still active"</li>
+          </ul>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <div class="arrows"><div></div><div class="row4"><div></div><div></div><div></div><div></div></div></div>
+
+  <!-- 2. RAW TABLES -->
+  <section class="layer l2">
+    <div class="label"><strong>Raw tables</strong><span>raw_* tables in Snowflake, loaded by Airflow load_raw</span></div>
+    <div class="row4">
+      <article class="card">
+        <h3>raw_meter_readings</h3>
+        <div class="grain">every row of every file, every version kept (re-sends and corrections)</div>
+        <div class="sec"><span class="tag t-new">New columns</span>
+          <span class="f">ingest_date, _file_name, _loaded_at
+all CSV columns kept as text, nothing changed</span>
+        </div>
+      </article>
+      <article class="card">
+        <h3>raw_spot_prices</h3>
+        <div class="grain">every row of every file</div>
+        <div class="sec"><span class="tag t-new">New columns</span>
+          <span class="f">ingest_date, _file_name, _loaded_at
+all CSV columns kept as text, nothing changed</span>
+        </div>
+      </article>
+      <article class="card">
+        <h3>raw_homes</h3>
+        <div class="grain">every row of every file</div>
+        <div class="sec"><span class="tag t-new">New columns</span>
+          <span class="f">ingest_date, _file_name, _loaded_at
+all CSV columns kept as text, nothing changed</span>
+        </div>
+      </article>
+      <article class="card">
+        <h3>raw_subscriptions</h3>
+        <div class="grain">every row of every file</div>
+        <div class="sec"><span class="tag t-new">New columns</span>
+          <span class="f">ingest_date, _file_name, _loaded_at
+all CSV columns kept as text, nothing changed</span>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <div class="arrows"><div></div><div class="row4"><div></div><div></div><div></div><div></div></div></div>
+
+  <!-- 3. STAGING -->
+  <section class="layer l5">
+    <div class="label"><strong>Staging</strong><span>stg_* views built by dbt, one per raw table</span></div>
+    <div class="row4">
+      <article class="card">
+        <h3>stg_meter_readings</h3>
+        <div class="sec"><span class="tag t-fix">Fixes</span>
+          <ul><li><span class="pid">P4</span>hanport_v2 values converted to kWh <span class="why">so every source uses the same unit</span></li></ul>
+        </div>
+        <div class="sec"><span class="tag t-new">New / changed columns</span>
+          <span class="f">kwh = kwh / 1000  if source = 'hanport_v2'
+      kwh         otherwise
+measured_at_local = timestamp (still local)
+ingested_at_utc   = timestamp in UTC</span>
+        </div>
+      </article>
+      <article class="card">
+        <h3>stg_spot_prices</h3>
+        <div class="sec"><span class="tag t-fix">Fixes</span>
+          <ul>
+            <li><span class="pid">P7</span>empty unit filled from the currency <span class="why">SEK always comes as öre/kWh, NOK as NOK/MWh</span></li>
+            <li><span class="pid">P6</span>all prices in SEK or NOK per kWh <span class="why">so price × kWh gives money</span></li>
+          </ul>
+        </div>
+        <div class="sec"><span class="tag t-new">New columns</span>
+          <span class="f">unit = unit, or 'ore/kWh' if SEK, 'NOK/MWh' if NOK
+is_unit_missing = (unit was empty)
+price_per_kwh = price / 100   if unit = 'ore/kWh'
+                price / 1000  if unit = 'NOK/MWh'
+keep latest ingest_date per (price_area, hour_utc)</span>
+        </div>
+      </article>
+      <article class="card">
+        <h3>stg_homes</h3>
+        <div class="sec"><span class="tag t-fix">Fixes</span>
+          <ul>
+            <li>open end date made comparable <span class="why">so a date can be checked with "between"</span></li>
+            <li><span class="pid">P1</span>time zone per home <span class="why">needed to turn local time into UTC</span></li>
+          </ul>
+        </div>
+        <div class="sec"><span class="tag t-new">New columns</span>
+          <span class="f">valid_to = valid_to, or 9999-12-31 if empty
+timezone = Europe/Stockholm  if SE
+           Europe/Oslo       if NO
+only rows from the latest ingest_date</span>
+        </div>
+      </article>
+      <article class="card">
+        <h3>stg_subscriptions</h3>
+        <div class="sec"><span class="tag t-fix">Fixes</span>
+          <ul>
+            <li><span class="pid">P9</span>fixed price in the same unit as spot price per kWh <span class="why">based on the currency</span></li>
+          </ul>
+        </div>
+        <div class="sec"><span class="tag t-new">New columns</span>
+          <span class="f">ended_at = ended_at, or 9999-12-31 if empty
+fixed_price_per_kwh = fixed_price / 100   if SEK
+                      fixed_price / 1000  if NOK
+only rows from the latest ingest_date</span>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <div class="arrows"><div></div><div class="row1"><div></div></div></div>
+  <div class="arrows"><div></div><div class="merge">stg_meter_readings + timezone from stg_homes</div></div>
+
+  <!-- 4. INTERMEDIATE -->
+  <section class="layer l3">
+    <div class="label"><strong>Intermediate</strong><span>int_* tables</span></div>
+    <div class="row1">
+      <article class="card">
+        <h3>int_meter_readings_clean</h3>
+        <div class="grain">one row per home × UTC hour · 44,120 rows</div>
+        <div class="sec"><span class="tag t-fix">Fixes</span>
+          <ul>
+            <li><span class="pid">P1</span>local time → UTC, and the repeated 02:00 becomes two different UTC hours <span class="why">so readings can be matched to UTC prices and no real hour is lost</span></li>
+            <li><span class="pid">P2</span><span class="pid">P3</span>one row per home and hour, latest ingested wins <span class="why">removes the Sep 12 copy and applies the corrections</span></li>
+          </ul>
+        </div>
+        <div class="sec"><span class="tag t-new">New columns</span>
+          <span class="f">is_repeated_local_hour = utc(local + 1h) − utc(local) = 2 hours
+arrival_order = order of ingested_at within (home_id, measured_at_local)
+hour_utc = utc(local) + (arrival_order − 1) h   if repeated hour
+           utc(local)                           otherwise
+keep row where row_number() over (home_id, hour_utc order by ingested_at desc) = 1</span>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <div class="arrows"><div></div><div class="row1"><div></div></div></div>
+  <div class="arrows"><div></div><div class="merge">+ stg_homes (area on that date) + stg_spot_prices + stg_subscriptions</div></div>
+
+  <section class="layer l3">
+    <div class="label"><strong>&nbsp;</strong><span>&nbsp;</span></div>
+    <div class="row1">
+      <article class="card">
+        <h3>int_hourly_cost</h3>
+        <div class="grain">one row per home × UTC hour · 44,120 rows</div>
+        <div class="sec"><span class="tag t-fix">Fixes</span>
+          <ul>
+            <li><span class="pid">P8</span>price area valid on the reading's date <span class="why">home_006 uses SE3 before Sep 15 and SE4 after</span></li>
+            <li><span class="pid">P10</span>subscription valid on that date; hours without one get no cost <span class="why">we don't bill days with no contract</span></li>
+            <li><span class="pid">P6</span><span class="pid">P9</span>fixed homes priced at their fixed price, dynamic homes at the spot price</li>
+          </ul>
+        </div>
+        <div class="sec"><span class="tag t-new">New columns</span>
+          <span class="f">price_area      = stg_homes where valid_from ≤ date < valid_to
+subscription_id = stg_subscriptions where started_at ≤ date < ended_at
+spot_price_per_kwh = stg_spot_prices on (price_area, hour_utc)
+price_per_kwh = fixed_price_per_kwh   if tariff = fixed
+                spot_price_per_kwh    otherwise
+energy_cost = kwh × price_per_kwh     if subscription exists, else null
+month = first day of the local month</span>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <div class="arrows"><div></div><div class="row1"><div></div></div></div>
+
+  <!-- 4. MART -->
+  <section class="layer l4">
+    <div class="label"><strong>Monthly</strong><span>mart table the API reads</span></div>
+    <div class="row1">
+      <article class="card">
+        <h3>monthly_home_summary</h3>
+        <div class="grain">one row per home × local calendar month · 60 rows</div>
+        <div class="sec"><span class="tag t-fix">Fixes</span>
+          <ul>
+            <li><span class="pid">P11</span>monthly fee split by active days <span class="why">home_002 pays 59 × 9 / 30 = 17.70 in September</span></li>
+            <li><span class="pid">P5</span>missing hours are shown, not hidden <span class="why">the app can warn instead of showing a too-low month</span></li>
+            <li><span class="pid">P10</span>hours without a contract are counted</li>
+          </ul>
+        </div>
+        <div class="sec"><span class="tag t-new">New columns</span>
+          <span class="f">kwh          = Σ kwh
+energy_cost  = Σ energy_cost
+monthly_fee  = Σ monthly_fee × active_days / days_in_month
+total_cost   = energy_cost + monthly_fee
+avg_price_per_kwh = energy_cost / Σ kwh (hours with a subscription)
+avg_kwh_per_day   = kwh / hours_with_data × 24
+expected_hours    = hours in the local month (744, 720, 745 in Oct)
+data_completeness = hours_with_data / expected_hours
+hours_without_subscription = count of hours with no contract
+consumption_vs_last_month  = lower   if avg_kwh_per_day < 95% of last month
+                             higher  if > 105%
+                             similar otherwise
+currency = SEK if SE, NOK if NO
+computed_at = time of the dbt run</span>
+        </div>
+      </article>
+    </div>
+  </section>
+</div>

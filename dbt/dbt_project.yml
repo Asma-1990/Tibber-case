@@ -1,0 +1,15 @@
+name: tibber_energy
+version: "1.0"
+profile: tibber_energy
+
+model-paths: ["models"]
+test-paths: ["tests"]
+
+models:
+  tibber_energy:
+    staging:
+      +materialized: view
+    intermediate:
+      +materialized: table
+    marts:
+      +materialized: table

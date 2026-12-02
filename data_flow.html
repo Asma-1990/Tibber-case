@@ -1,0 +1,162 @@
+<title>Tibber Data Flow</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one column of boxes, top to bottom, arrows between them say what moves the data.
+   Box colour = where it lives (S3, Snowflake, DynamoDB, services). Same tokens as dbt_flow.html. */
+:root {
+  --bg: #f3f5f7;
+  --card: #ffffff;
+  --ink: #16212c;
+  --muted: #586776;
+  --line: #cdd6de;
+  --s3: #d97a1c;
+  --snow: #2f6db5;
+  --ddb: #7b52c4;
+  --svc: #1f8a83;
+  --hl-bg: #eaf0fd;
+  --font-display: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Inter", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f151b; --card: #161e27; --ink: #e5ecf2; --muted: #a2b0bd; --line: #2c3946;
+    --s3: #f0a04b; --snow: #5d9be0; --ddb: #a487e6; --svc: #3fbcb3;
+    --hl-bg: #182240;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f151b; --card: #161e27; --ink: #e5ecf2; --muted: #a2b0bd; --line: #2c3946;
+  --s3: #f0a04b; --snow: #5d9be0; --ddb: #a487e6; --svc: #3fbcb3;
+  --hl-bg: #182240;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 14px; line-height: 1.5;
+  padding-block: 28px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.page { max-width: 620px; margin: 0 auto; display: grid; }
+header { display: grid; gap: 6px; margin-bottom: 18px; }
+.eyebrow { font-family: var(--font-mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+h1 { font-family: var(--font-display); font-size: 28px; line-height: 1.15; margin: 0; text-wrap: balance; }
+.key { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 4px; }
+.key span { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.key i { width: 12px; height: 12px; border-radius: 3px; background: var(--c); display: inline-block; }
+
+.phase { font-family: var(--font-mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--muted); padding: 14px 0 8px; border-top: 1.5px dashed var(--line); margin-top: 6px; }
+.phase:first-of-type { border-top: 0; margin-top: 0; padding-top: 0; }
+
+.box { background: var(--card); border: 1.5px solid var(--line); border-left: 5px solid var(--c);
+  border-radius: 10px; padding: 12px 14px; display: grid; gap: 4px; min-width: 0; }
+.box.prod { border-style: dashed; border-left-style: solid; }
+.box.hl { background: var(--hl-bg); }
+.top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; }
+.box h2 { font-family: var(--font-display); font-size: 17px; margin: 0; overflow-wrap: anywhere; }
+.where { font-family: var(--font-mono); font-size: 11px; color: var(--c); }
+.holds { font-weight: 600; }
+.note { color: var(--muted); font-size: 13px; }
+.badge { font-family: var(--font-mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; }
+code { font-family: var(--font-mono); font-size: 12px; overflow-wrap: anywhere; }
+
+.arrow { display: grid; grid-template-columns: 24px 1fr; align-items: center; gap: 8px; padding: 4px 0 4px 14px; }
+.arrow svg { width: 16px; height: 34px; }
+.arrow svg path { stroke: var(--muted); fill: none; stroke-width: 1.6; }
+.arrow svg polygon { fill: var(--muted); }
+.arrow span { font-size: 12px; color: var(--muted); }
+
+.s3 { --c: var(--s3); } .snow { --c: var(--snow); } .ddb { --c: var(--ddb); } .svc { --c: var(--svc); }
+</style>
+
+<div class="page">
+  <header>
+    <div class="eyebrow">Tibber case · monthly energy summary</div>
+    <h1>From meter file to the app</h1>
+    <div class="key">
+      <span class="s3"><i></i>S3</span>
+      <span class="snow"><i></i>Snowflake (dbt)</span>
+      <span class="ddb"><i></i>DynamoDB</span>
+      <span class="svc"><i></i>Services</span>
+      <span><i style="background:none;border:1.5px dashed var(--muted)"></i>Production only, described in comments</span>
+    </div>
+  </header>
+
+  <div class="phase">Every night · Airflow DAG at 03:00</div>
+
+  <div class="box s3">
+    <div class="top"><h2>Landing zone</h2><span class="where">S3 bucket</span></div>
+    <div class="holds">The CSV files as they were sent, one folder per day.</div>
+    <div class="note"><code>meter_readings/ingest_date=2026-11-30/</code> · files are never changed.</div>
+  </div>
+  <div class="arrow"><svg viewBox="0 0 16 34" aria-hidden="true"><path d="M8 0 V26"/><polygon points="3,25 13,25 8,33"/></svg><span>Airflow <code>load_raw</code> · copies the files as they are</span></div>
+
+  <div class="box snow">
+    <div class="top"><h2>Raw tables</h2><span class="where">Snowflake · raw_*</span></div>
+    <div class="holds">Every row of every file, all as text, with its <code>ingest_date</code>.</div>
+    <div class="note">Keeps every version: re-sends and corrections are all here.</div>
+  </div>
+  <div class="arrow"><svg viewBox="0 0 16 34" aria-hidden="true"><path d="M8 0 V26"/><polygon points="3,25 13,25 8,33"/></svg><span>dbt</span></div>
+
+  <div class="box snow">
+    <div class="top"><h2>Staging tables</h2><span class="where">Snowflake · stg_*</span></div>
+    <div class="holds">One row per source row, with the right types.</div>
+    <div class="note">Units fixed (Wh to kWh), timestamps and numbers parsed.</div>
+  </div>
+  <div class="arrow"><svg viewBox="0 0 16 34" aria-hidden="true"><path d="M8 0 V26"/><polygon points="3,25 13,25 8,33"/></svg><span>dbt</span></div>
+
+  <div class="box snow">
+    <div class="top"><h2>Intermediate tables</h2><span class="where">Snowflake · int_*</span></div>
+    <div class="holds">One row per home per hour. The latest version wins.</div>
+    <div class="note">Adds the hour's spot price and the cost of that hour.</div>
+  </div>
+  <div class="arrow"><svg viewBox="0 0 16 34" aria-hidden="true"><path d="M8 0 V26"/><polygon points="3,25 13,25 8,33"/></svg><span>dbt · then the dbt tests run</span></div>
+
+  <div class="box snow hl">
+    <div class="top"><h2>monthly_home_summary</h2><span class="where">Snowflake · mart</span></div>
+    <div class="holds">One row per home per month.</div>
+    <div class="note">kWh, energy cost, monthly fee, total cost, data completeness. Rebuilt every night.</div>
+  </div>
+  <div class="arrow"><svg viewBox="0 0 16 34" aria-hidden="true"><path d="M8 0 V26"/><polygon points="3,25 13,25 8,33"/></svg><span>Only if all tests pass · <code>COPY INTO</code> · only the rows that changed</span></div>
+
+  <div class="box s3 prod">
+    <div class="top"><h2>Export files</h2><span class="where">S3 stage · Parquet</span></div>
+    <div class="holds">The rows that changed tonight: current month + corrected months.</div>
+  </div>
+  <div class="arrow"><svg viewBox="0 0 16 34" aria-hidden="true"><path d="M8 0 V26"/><polygon points="3,25 13,25 8,33"/></svg><span>Loader job · writes each row by its key</span></div>
+
+  <div class="box ddb prod">
+    <div class="top"><h2>DynamoDB</h2><span class="where">table monthly_home_summary</span></div>
+    <div class="holds">One item per home per month. Key: <code>home_id</code> + <code>month</code>.</div>
+    <div class="note">Same key = the item is replaced, so corrections overwrite the old numbers.</div>
+  </div>
+
+  <div class="phase">On each request</div>
+
+  <div class="box svc">
+    <div class="top"><h2>Summary API</h2><span class="badge">built · reads Snowflake in the case</span></div>
+    <div class="holds">Stores nothing. Reads one item and adds the status.</div>
+    <div class="note"><code>GET /v1/homes/{home_id}/monthly-summaries/{month}</code></div>
+  </div>
+  <div class="arrow"><svg viewBox="0 0 16 34" aria-hidden="true"><path d="M8 0 V26"/><polygon points="3,25 13,25 8,33"/></svg><span>JSON response</span></div>
+
+  <div class="box svc">
+    <div class="top"><h2>Gateway</h2><span class="where">service</span></div>
+    <div class="holds">Checks the user owns the home, then calls the API.</div>
+    <div class="note">Decides what the app shows for errors.</div>
+  </div>
+  <div class="arrow"><svg viewBox="0 0 16 34" aria-hidden="true"><path d="M8 0 V26"/><polygon points="3,25 13,25 8,33"/></svg><span>HTTPS</span></div>
+
+  <div class="box svc">
+    <div class="top"><h2>App</h2><span class="where">customer</span></div>
+    <div class="holds">Shows the monthly summary.</div>
+  </div>
+</div>
